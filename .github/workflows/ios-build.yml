@@ -77,7 +77,7 @@ jobs:
 
       - name: Package IPA
         env:
-          M2_GAME_EXE: ${{ github.workspace }}/../mafia2-re-data/game/pc/mafia2.exe
+          M2_GAME_EXE: /Users/runner/mafia2-re-data/game/pc/mafia2.exe
         run: apple/make-ipa.sh
 
       - name: Upload IPA artifact
