@@ -1,0 +1,89 @@
+name: Build Mafia II iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Ghidra analysis is memory-hungry; keep its DLL analysis sequential below.
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Checkout iOS port
+        uses: actions/checkout@v4
+
+      - name: Checkout private build data
+        uses: actions/checkout@v4
+        with:
+          repository: gryaznof1707-cpu/mafia2-ios-build-data
+          token: ${{ secrets.BUILD_DATA_TOKEN }}
+          path: private-build-data
+
+      - name: Set up Python and Java
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Prepare private game inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATA="$HOME/mafia2-re-data"
+          mkdir -p "$DATA/game/pc" "$DATA/physx"
+          test -s private-build-data/game/pc/mafia2.exe
+          cp private-build-data/game/pc/mafia2.exe "$DATA/game/pc/mafia2.exe"
+          cp private-build-data/physx/*.dll "$DATA/physx/"
+          EXPECTED="31139a089d4bb61f4e777302c38dc7907dccbed3df4b8ca48b1ca93495cd542a"
+          ACTUAL="$(shasum -a 256 "$DATA/game/pc/mafia2.exe" | awk '{print $1}')"
+          test "$ACTUAL" = "$EXPECTED" || { echo "Unexpected Mafia II executable hash"; exit 1; }
+          for f in PhysXCore_283.dll NxCooking_283.dll APEX_release.dll APEX_Clothing.dll APEX_Destructible.dll APEX_Emitter.dll APEX_IOFX.dll APEX_Particles.dll; do
+            test -s "$DATA/physx/$f" || { echo "Missing $f in private build data"; exit 1; }
+          done
+
+      - name: Install Ghidra
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/mafia2-re-data/tools" "$RUNNER_TEMP/ghidra"
+          gh release download --repo NationalSecurityAgency/ghidra --pattern 'ghidra_*_PUBLIC_*.zip' --dir "$RUNNER_TEMP/ghidra"
+          ZIP="$(find "$RUNNER_TEMP/ghidra" -maxdepth 1 -name 'ghidra_*_PUBLIC_*.zip' -print -quit)"
+          test -n "$ZIP"
+          unzip -q "$ZIP" -d "$HOME/mafia2-re-data/tools"
+          GHIDRA_HOME="$(find "$HOME/mafia2-re-data/tools" -maxdepth 1 -type d -name 'ghidra_*_PUBLIC' -print -quit)"
+          test -n "$GHIDRA_HOME"
+          echo "GHIDRA_HOME=$GHIDRA_HOME" >> "$GITHUB_ENV"
+          echo "MAFIA2RE_DATA=$HOME/mafia2-re-data" >> "$GITHUB_ENV"
+
+      - name: Build Apple dependencies
+        run: apple/build-deps.sh ios
+
+      - name: Generate game code and build iOS libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Ghidra's default parallel analysis can exceed the RAM on a standard hosted Mac runner.
+          sed -i '' 's/-ge 4/-ge 1/' apple/export-functions.sh
+          GHIDRA_HOME="$GHIDRA_HOME" JAVA_HOME="$JAVA_HOME" MAFIA2RE_DATA="$HOME/mafia2-re-data" \
+            apple/prepare-game.sh "$HOME/mafia2-re-data/game" "$HOME/mafia2-re-data/physx" ios
+
+      - name: Package IPA
+        env:
+          M2_GAME_EXE: ${{ github.workspace }}/../mafia2-re-data/game/pc/mafia2.exe
+        run: apple/make-ipa.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MafiaII-iOS-IPA
+          path: build/MafiaII.ipa
+          if-no-files-found: error
+          retention-days: 3
