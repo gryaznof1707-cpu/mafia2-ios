@@ -76,9 +76,7 @@ jobs:
             apple/prepare-game.sh "$HOME/mafia2-re-data/game" "$HOME/mafia2-re-data/physx" ios
 
       - name: Package IPA
-        env:
-          M2_GAME_EXE: /Users/runner/mafia2-re-data/game/pc/mafia2.exe
-        run: apple/make-ipa.sh
+        run: M2_GAME_EXE="$HOME/mafia2-re-data/game/pc/mafia2.exe" apple/make-ipa.sh
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
