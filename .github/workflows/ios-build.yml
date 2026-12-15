@@ -15,12 +15,24 @@ jobs:
       - name: Checkout iOS port
         uses: actions/checkout@v4
 
-      - name: Checkout private build data
-        uses: actions/checkout@v4
-        with:
-          repository: gryaznof1707-cpu/mafia2-ios-build-data
-          token: ${{ secrets.BUILD_DATA_TOKEN }}
-          path: private-build-data
+      - name: Download private build data archive
+        shell: bash
+        env:
+          BUILD_DATA_TOKEN: ${{ secrets.BUILD_DATA_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${BUILD_DATA_TOKEN:-}" || { echo "BUILD_DATA_TOKEN secret is missing"; exit 1; }
+          TMP="$RUNNER_TEMP/private-build-data"
+          mkdir -p "$TMP/extracted" private-build-data
+          curl --fail --location --silent --show-error --retry 3 \
+            -H "Authorization: Bearer $BUILD_DATA_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/gryaznof1707-cpu/mafia2-ios-build-data/zipball/main" \
+            -o "$TMP/archive.zip"
+          unzip -q "$TMP/archive.zip" -d "$TMP/extracted"
+          ARCHIVE="$(find "$TMP/extracted" -type f -name 'build-inputs.zip' -print -quit)"
+          test -n "$ARCHIVE" || { echo "build-inputs.zip not found in private repository archive"; exit 1; }
+          cp "$ARCHIVE" private-build-data/build-inputs.zip
 
       - name: Set up Python and Java
         uses: actions/setup-python@v5
