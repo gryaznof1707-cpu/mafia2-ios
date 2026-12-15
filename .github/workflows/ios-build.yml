@@ -37,9 +37,12 @@ jobs:
           set -euo pipefail
           DATA="$HOME/mafia2-re-data"
           mkdir -p "$DATA/game/pc" "$DATA/physx"
-          test -s private-build-data/game/pc/mafia2.exe
-          cp private-build-data/game/pc/mafia2.exe "$DATA/game/pc/mafia2.exe"
-          cp private-build-data/physx/*.dll "$DATA/physx/"
+          test -s private-build-data/build-inputs.zip
+          mkdir -p private-build-data/extracted
+          unzip -q private-build-data/build-inputs.zip -d private-build-data/extracted
+          test -s private-build-data/extracted/game/pc/mafia2.exe
+          cp private-build-data/extracted/game/pc/mafia2.exe "$DATA/game/pc/mafia2.exe"
+          cp private-build-data/extracted/physx/*.dll "$DATA/physx/"
           EXPECTED="31139a089d4bb61f4e777302c38dc7907dccbed3df4b8ca48b1ca93495cd542a"
           ACTUAL="$(shasum -a 256 "$DATA/game/pc/mafia2.exe" | awk '{print $1}')"
           test "$ACTUAL" = "$EXPECTED" || { echo "Unexpected Mafia II executable hash"; exit 1; }
