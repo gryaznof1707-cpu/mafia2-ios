@@ -59,12 +59,13 @@ LONGJMP_IAT = set()
 # CRT imports done in place at their call sites (IAT slot -> memcpy/memmove/memset): no dispatch, no register
 # spill; the bytes move with plain host memmove/memset between ordering fences (RecompMemmove, runtime.h).
 INLINE_IMPORTS = {}
+KNOWN_ENTRIES = set()  # entries supplied by the game config for data-only indirect call tables
 
 
 def load_config(path):
     """Reads a game config module (see tools/recomp/game.py) into the globals above."""
     global IMAGE, IMAGE_NAME, FUNCTIONS_CSV, EXTRA_FUNCTIONS, BASE, ORIG_BASE
-    global SETJMP_TARGETS, LONGJMP_TARGETS, NATIVE_OVERRIDES, INLINE_HELPERS, SETJMP_IAT, LONGJMP_IAT, INLINE_IMPORTS
+    global SETJMP_TARGETS, LONGJMP_TARGETS, NATIVE_OVERRIDES, INLINE_HELPERS, SETJMP_IAT, LONGJMP_IAT, INLINE_IMPORTS, KNOWN_ENTRIES
     cfg = {"__file__": path}
     with open(path) as f:
         exec(compile(f.read(), path, "exec"), cfg)
@@ -87,6 +88,7 @@ def load_config(path):
     SETJMP_IAT = set(cfg.get("SETJMP_IAT", ()))
     LONGJMP_IAT = set(cfg.get("LONGJMP_IAT", ()))
     INLINE_IMPORTS = dict(cfg.get("INLINE_IMPORTS", {}))
+    KNOWN_ENTRIES = set(cfg.get("KNOWN_ENTRIES", ()))
 
 
 def default_config():
