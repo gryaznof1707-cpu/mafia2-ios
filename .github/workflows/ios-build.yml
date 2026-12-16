@@ -55,26 +55,26 @@ jobs:
           test -s private-build-data/build-inputs.zip
           mkdir -p private-build-data/extracted
           python3 - <<'PY'
-import os
-import zipfile
-
-archive = "private-build-data/build-inputs.zip"
-destination = os.path.abspath("private-build-data/extracted")
-os.makedirs(destination, exist_ok=True)
-
-with zipfile.ZipFile(archive) as z:
-    for info in z.infolist():
-        name = info.filename.replace("\\", "/")
-        target = os.path.abspath(os.path.join(destination, name))
-        if os.path.commonpath([destination, target]) != destination:
-            raise SystemExit(f"Unsafe archive path: {info.filename!r}")
-        if info.is_dir():
-            os.makedirs(target, exist_ok=True)
-        else:
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with z.open(info) as source, open(target, "wb") as output:
-                output.write(source.read())
-PY
+          import os
+          import zipfile
+          
+          archive = "private-build-data/build-inputs.zip"
+          destination = os.path.abspath("private-build-data/extracted")
+          os.makedirs(destination, exist_ok=True)
+          
+          with zipfile.ZipFile(archive) as z:
+              for info in z.infolist():
+                  name = info.filename.replace("\\", "/")
+                  target = os.path.abspath(os.path.join(destination, name))
+                  if os.path.commonpath([destination, target]) != destination:
+                      raise SystemExit(f"Unsafe archive path: {info.filename!r}")
+                  if info.is_dir():
+                      os.makedirs(target, exist_ok=True)
+                  else:
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      with z.open(info) as source, open(target, "wb") as output:
+                          output.write(source.read())
+          PY
           test -s private-build-data/extracted/game/pc/mafia2.exe
           cp private-build-data/extracted/game/pc/mafia2.exe "$DATA/game/pc/mafia2.exe"
           cp private-build-data/extracted/physx/*.dll "$DATA/physx/"
